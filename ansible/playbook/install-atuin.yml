@@ -1,0 +1,49 @@
+#!/bin/ansible-playbook
+
+- name: Install atuin
+  ansible.builtin.import_playbook: installer-simple.yml
+  vars:
+    packages:
+      - atuin
+    config_path: atuin
+
+- hosts:
+    - current
+  tasks:
+    - name: 'Install atuin zsh init'
+      ansible.builtin.lineinfile:
+        create: true
+        path: '{{ user_home }}/.zshrc'
+        line: 'eval "$(atuin init zsh --disable-up-arrow)"'
+
+    # Claude Code integration: only when Claude Code is set up on the host
+    - name: Check for Claude Code config dir
+      ansible.builtin.stat:
+        path: '{{ user_home }}/.claude'
+      register: claude_dir
+
+    # hook: record commands run by Claude Code in atuin history
+    - name: Check atuin hook for Claude Code
+      ansible.builtin.command:
+        cmd: grep -q 'atuin hook claude-code' '{{ user_home }}/.claude/settings.json'
+      register: atuin_hook_check
+      changed_when: false
+      failed_when: false
+      when: claude_dir.stat.exists
+    - name: Install atuin hook for Claude Code
+      ansible.builtin.command:
+        cmd: atuin hook install claude-code
+      when: claude_dir.stat.exists and atuin_hook_check.rc != 0
+
+    # mcp: let Claude Code search atuin history
+    - name: Check atuin MCP server for Claude Code
+      ansible.builtin.command:
+        cmd: grep -q '"atuin"' '{{ user_home }}/.claude.json'
+      register: atuin_mcp_check
+      changed_when: false
+      failed_when: false
+      when: claude_dir.stat.exists
+    - name: Install atuin MCP server for Claude Code
+      ansible.builtin.command:
+        cmd: atuin mcp install claude-code
+      when: claude_dir.stat.exists and atuin_mcp_check.rc != 0

@@ -34,6 +34,8 @@ update_check = false
 ## which search mode to use
 ## possible values: prefix, fulltext, fuzzy, skim
 # search_mode = "fuzzy"
+# search_mode = "skim"
+search_mode = "fulltext"
 
 ## which filter mode to use
 ## possible values: global, host, session, directory
@@ -141,3 +143,16 @@ enter_accept = true
 # 
 # Set commands that should be totally stripped and ignored from stats
 #common_prefix = ["sudo"]
+
+[daemon]
+enabled = true
+autostart = true
+
+[threads]
+capture = true
+
+[pty_proxy]
+enabled = true
+
+[output]
+enabled = true
