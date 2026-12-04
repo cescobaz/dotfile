@@ -24,6 +24,9 @@ local claude_code = {
   },
   opts = {
     focus_after_send = true,
+    terminal = {
+      split_width_percentage = 0.45,
+    },
   }
 }
 
