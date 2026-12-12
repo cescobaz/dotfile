@@ -1,0 +1,50 @@
+#!/bin/ansible-playbook
+
+# OpenWhispr (voice dictation) on Arch + Wayland.
+#
+# Pasting text into the focused window needs ydotool / wtype, and ydotool
+# needs /dev/uinput, so the user must be in the `input` group.
+# openwhispr-bin lives in the AUR, so it is built with paru as the
+# normal user (makepkg refuses to run as root).
+#
+# Group change only applies after logging out and back in.
+
+- hosts:
+    - current
+  vars:
+    # AUR variant: openwhispr-vulkan, openwhispr-bin, openwhispr-cuda
+    openwhispr_package: openwhispr-vulkan
+  tasks:
+    - name: Install paste helpers
+      become: '{{ become_for_package }}'
+      ansible.builtin.package:
+        name:
+          - ydotool
+          - wtype
+        state: latest
+
+    - name: Add user to input group
+      become: true
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: input
+        append: true
+
+    # -T also matches `provides`, so any variant (-bin, -vulkan, -cuda,
+    # -appimage) counts. They conflict with each other, never install two.
+    - name: Check if any OpenWhispr variant is installed
+      ansible.builtin.command: pacman -T openwhispr
+      register: openwhispr_installed
+      changed_when: false
+      failed_when: false
+
+    - name: Install OpenWhispr from AUR
+      ansible.builtin.command: paru -S --needed --noconfirm {{ openwhispr_package }}
+      when: openwhispr_installed.rc != 0
+
+    - name: Enable ydotool daemon
+      ansible.builtin.systemd:
+        name: ydotool.service
+        scope: user
+        enabled: true
+        state: started
