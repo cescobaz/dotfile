@@ -216,14 +216,23 @@ label:focus {
 }
 
 #keyboard-state {
-  background: #97e1ad;
-  color: @base00;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
 }
 
-#keyboard-state>label {}
+/* empty when caps lock off: take no room */
+#keyboard-state>label {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
 
 #keyboard-state>label.locked {
-  background: rgba(0, 0, 0, 0.2);
+  background: @base0A;
+  color: @base00;
+  padding: 0 8px;
 }
 
 #scratchpad {

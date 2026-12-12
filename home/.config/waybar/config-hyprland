@@ -28,17 +28,16 @@
     "systemd-failed-units"
   ],
   // Modules configuration
+  "keyboard-state": {
+    "capslock": true,
+    "format": "{icon}",
+    "format-icons": {
+      "locked": "Caps ",
+      "unlocked": ""
+    }
+  },
   "hyprland/language": {
     "format": "{short}"
-  },
-  "keyboard-state": {
-    "numlock": true,
-    "capslock": true,
-    "format": "{name} {icon}",
-    "format-icons": {
-      "locked": "",
-      "unlocked": ""
-    }
   },
   "idle_inhibitor": {
     "format": "{icon}",
