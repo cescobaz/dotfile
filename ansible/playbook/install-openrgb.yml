@@ -1,0 +1,20 @@
+#!/bin/ansible-playbook
+
+# OpenRGB for Gigabyte Radeon RX 9070 SMBus RGB control.
+#
+# The package is all that is needed. It ships its own
+# /usr/lib/modules-load.d/openrgb.conf (i2c-dev) and
+# /usr/lib/udev/rules.d/60-openrgb.rules (uaccess on /dev/i2c-*).
+# i2c-piix4 is autoloaded by the kernel via its PCI alias.
+# Nothing goes in /etc. See linux/openrgb.md.
+
+- hosts:
+    - current
+  tasks:
+    - name: Install OpenRGB
+      become: '{{ become_for_package }}'
+      ansible.builtin.package:
+        name:
+          - openrgb
+          - i2c-tools
+        state: latest
