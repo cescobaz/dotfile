@@ -317,5 +317,8 @@ exec mako
 # centred at +104,+88. Toasts widen it to the right (466px). Keep the whole
 # window on screen (1920x1080), or sway shifts it when it resizes.
 for_window [app_id="open-whispr" title="Voice Recorder"] floating enable, sticky enable, border none, move absolute position 856 960
+# The overlay maps when recording starts. Do not let it take focus, or the
+# transcription gets pasted into the overlay and not the app being used.
+no_focus [app_id="open-whispr" title="Voice Recorder"]
 
 include /etc/sway/config.d/*
