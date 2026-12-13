@@ -111,6 +111,12 @@ input type:keyboard {
     bindsym XF86AudioRaiseVolume exec "~/scripts/linux/volume.sh set +5%"
     bindsym XF86AudioLowerVolume exec "~/scripts/linux/volume.sh set -5%"
     bindsym XF86AudioMute exec "~/scripts/linux/volume.sh toggle-mute"
+
+    # OpenWhispr hold-to-talk: record while held, paste on release.
+    # Start/Stop work in any activation mode, no keyboard access needed.
+    set $openwhispr busctl --user --expect-reply=no call com.openwhispr.App /com/openwhispr/App com.openwhispr.App
+    bindsym --no-repeat $mod+d exec $openwhispr Start
+    bindsym --release $mod+d exec $openwhispr Stop
 #
 # Moving around:
 #
@@ -304,5 +310,12 @@ exec swayidle -w \
 
 # notifications
 exec mako
+
+# OpenWhispr runs as a native Wayland client (open-whispr-flags.conf),
+# so it cannot place its own overlay: pin it bottom center, all workspaces.
+# The idle window is 208x120 and mostly transparent, with the 40px button
+# centred at +104,+88. Toasts widen it to the right (466px). Keep the whole
+# window on screen (1920x1080), or sway shifts it when it resizes.
+for_window [app_id="open-whispr" title="Voice Recorder"] floating enable, sticky enable, border none, move absolute position 856 960
 
 include /etc/sway/config.d/*

@@ -2,12 +2,16 @@
 
 # OpenWhispr (voice dictation) on Arch + Wayland.
 #
-# Pasting text into the focused window needs ydotool / wtype, and ydotool
-# needs /dev/uinput, so the user must be in the `input` group.
+# No extra groups, no /dev/uinput, no ydotool on wlroots compositors:
+#   - paste goes through wtype (virtual-keyboard protocol), which
+#     OpenWhispr tries first on sway / Hyprland;
+#   - the hotkey is bound in the compositor and calls the app over
+#     D-Bus (com.openwhispr.App Start / Stop), see sway config.
+# The `input` group is deliberately avoided: it can read every
+# /dev/input/event*, which is keylogger access for all user processes.
+#
 # openwhispr-bin lives in the AUR, so it is built with paru as the
 # normal user (makepkg refuses to run as root).
-#
-# Group change only applies after logging out and back in.
 
 - hosts:
     - current
@@ -15,20 +19,12 @@
     # AUR variant: openwhispr-vulkan, openwhispr-bin, openwhispr-cuda
     openwhispr_package: openwhispr-vulkan
   tasks:
-    - name: Install paste helpers
+    - name: Install paste helper
       become: '{{ become_for_package }}'
       ansible.builtin.package:
         name:
-          - ydotool
           - wtype
         state: latest
-
-    - name: Add user to input group
-      become: true
-      ansible.builtin.user:
-        name: "{{ ansible_user }}"
-        groups: input
-        append: true
 
     # -T also matches `provides`, so any variant (-bin, -vulkan, -cuda,
     # -appimage) counts. They conflict with each other, never install two.
@@ -42,9 +38,15 @@
       ansible.builtin.command: paru -S --needed --noconfirm {{ openwhispr_package }}
       when: openwhispr_installed.rc != 0
 
-    - name: Enable ydotool daemon
-      ansible.builtin.systemd:
-        name: ydotool.service
-        scope: user
-        enabled: true
-        state: started
+    # The launcher forces --ozone-platform=x11 on Wayland (the overlay
+    # positions itself with X11 calls). User flags are appended after it
+    # and Chromium takes the last switch, so this wins: native Wayland.
+    # Overlay placement is then up to the compositor (for_window rules).
+    - name: Run OpenWhispr as a native Wayland client
+      ansible.builtin.copy:
+        dest: ~/.config/open-whispr-flags.conf
+        mode: '0644'
+        content: |
+          # Managed by xhome/ansible/playbook/install-openwhispr.yml
+          --ozone-platform=wayland
+          --enable-wayland-ime
