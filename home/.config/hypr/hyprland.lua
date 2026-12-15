@@ -231,6 +231,7 @@ hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ to
 hl.bind(mainMod .. " + F5", hl.dsp.exec_cmd("~/scripts/linux/wayland-screenshot.sh"))
 hl.bind(mainMod .. " + F9", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd("sleep 1 && systemctl suspend"))
+hl.bind(mainMod .. " + n", hl.dsp.exec_cmd("~/scripts/linux/show-notification.sh"))
 
 -- Move focus with mainMod + h/j/k/l
 hl.bind(mainMod .. " + h", hl.dsp.focus({ direction = "left" }))
