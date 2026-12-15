@@ -310,6 +310,7 @@ exec swayidle -w \
 
 # notifications
 exec mako
+bindsym $mod+n exec ~/scripts/linux/show-notification.sh
 
 # OpenWhispr runs as a native Wayland client (open-whispr-flags.conf),
 # so it cannot place its own overlay: pin it bottom center, all workspaces.
