@@ -107,7 +107,7 @@ qemu-system-x86_64 \
     -drive id=hd0,if=none,format=raw,cache=none,aio=native,discard=unmap,file="$DISK" \
     -device ide-hd,drive=hd0,bus=ide.0,bootindex=1 \
     $ISO_ARGS \
-    -netdev user,id=net0 \
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 \
     -device e1000e,netdev=net0 \
     -device virtio-vga-gl,xres=1920,yres=1080 \
     -device qemu-xhci \
