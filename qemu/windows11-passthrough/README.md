@@ -1,19 +1,21 @@
 # Windows 11 on a physical disk, via QEMU
 
-A QEMU VM that runs Windows 11 from a **real physical disk** (`/dev/sdb`)
-rather than a disk image. The same `sdb` is also bootable bare metal, so
+A QEMU VM that runs Windows 11 from a **real physical disk** — the Samsung
+SSD 840 EVO 500GB, addressed by its stable path
+`/dev/disk/by-id/ata-Samsung_SSD_840_EVO_500GB_S1DHNSBF619137R` (currently `/dev/sdc`; this README calls it "the Windows disk")
+rather than a disk image. The same disk is also bootable bare metal, so
 the host can dual-boot it directly when needed.
 
 Two intended uses:
 
-1. **Right now** — install Windows onto `sdb`. Doing the install through QEMU
+1. **Right now** — install Windows onto the Windows disk. Doing the install through QEMU
    instead of off a USB stick keeps the host running and the host's NVRAM
    untouched.
 2. **Ongoing** — boot Windows inside the VM whenever a Windows-only app is
    needed, without rebooting the host. For heavier work (or when the VM is
    too slow) reboot into bare metal instead.
 
-The same `sdb` install is used in both modes — there's no separate VM disk
+The same install is used in both modes — there's no separate VM disk
 image to keep in sync.
 
 A future variant of this folder will add **PCIe passthrough of a secondary
@@ -58,7 +60,7 @@ sudo pacman -S qemu-full edk2-ovmf swtpm virglrenderer acl
 The host needs KVM (CPU virtualization extensions enabled in BIOS) and a GPU
 with a usable DRI render node (`/dev/dri/renderD128`) for the accelerated
 display. QEMU runs as **your** user, not root — `run.sh` only uses `sudo`
-once at startup to grant your user rw access to `/dev/sdb` (via an ACL) and
+once at startup to grant your user rw access to the Windows disk (via an ACL) and
 to adopt any state files left behind by older root-era runs.
 
 ## Usage
@@ -69,11 +71,11 @@ to adopt any state files left behind by older root-era runs.
 
 What it does:
 
-1. Grants your user rw on `/dev/sdb` via `sudo setfacl` (and adopts any
+1. Grants your user rw on the Windows disk via `sudo setfacl` (and adopts any
    root-owned local state from older runs) — a single sudo prompt, only when
    needed. Everything after this runs as your unprivileged user.
-2. Refuses to start if **any partition of `/dev/sdb` is currently mounted on
-   the host** — concurrent host+guest writes would corrupt the filesystem.
+2. Refuses to start if **anything on the Windows disk (partitions or LUKS
+   children) is currently mounted on the host** — concurrent host+guest writes would corrupt the filesystem.
 3. Copies a clean `OVMF_VARS.4m.fd` template the first time, then reuses the
    local one on subsequent runs.
 4. Starts `swtpm` as a daemon listening on `tpm/swtpm.sock` (auto-killed on
@@ -82,12 +84,12 @@ What it does:
    - q35 + KVM + Secure Boot OVMF
    - half of the host's logical CPUs, exposed as cores on one socket
    - 8 GiB RAM
-   - `/dev/sdb` as the boot disk (`bootindex=1`)
+   - the Windows disk as the boot disk (`bootindex=1`)
    - `virtio-vga-gl` into a GTK window with OpenGL (`-display gtk,gl=on`),
      opened directly by QEMU as your user (no separate SPICE viewer)
 
 By default **no install CD is attached** — the VM boots straight into the
-Windows install on `sdb`. Pass `WITH_ISO=1` to re-attach the ISO at
+Windows install on the Windows disk. Pass `WITH_ISO=1` to re-attach the ISO at
 `bootindex=2` for repair/reinstall:
 
 ```
@@ -101,7 +103,7 @@ need it again.
 ### Inside the VM
 
 Standard Win11 install. On the "where do you want to install" screen, pick
-the (single) disk shown — that's `/dev/sdb`. The installer will create the
+the (single) disk shown — that's the Windows disk. The installer will create the
 usual UEFI/GPT layout:
 
 - ~200 MB ESP (FAT32, contains `\EFI\Microsoft\Boot\bootmgfw.efi`)
@@ -203,9 +205,9 @@ and dynamic resolution.)
 ### Bulk transfers
 
 The clipboard is great for "a line or two." For dumping tens of GiB of
-data either direction, it's faster to shut the VM down and `mount` `sdb`'s
-NTFS partition directly on the host (`sudo mount /dev/sdb3 /mnt/win`) —
-the install on `sdb` is a real Windows filesystem that Linux can read and
+data either direction, it's faster to shut the VM down and `mount` the Windows
+disk's NTFS partition directly on the host (`sudo mount /dev/disk/by-id/ata-Samsung_SSD_840_EVO_500GB_S1DHNSBF619137R-part3 /mnt/win`) —
+the install is a real Windows filesystem that Linux can read and
 write via the kernel's NTFS3 driver.
 
 ## Networking: reaching host services from the guest
@@ -237,26 +239,26 @@ initiate connections *into* the guest without a `hostfwd=` port forward. For
 full LAN visibility (guest gets its own IP, reachable from other machines),
 switch to a tap bridge — see the caveat below.
 
-## Booting `sdb` bare metal
+## Booting the Windows disk bare metal
 
 When you want the full machine (faster, real GPU), shut the VM down cleanly
 and reboot the host.
 
 The "Windows Boot Manager" NVRAM entry the installer wrote lives **in the
 local `OVMF_VARS` file, not in your motherboard's NVRAM** — so the MSI
-firmware won't list it as a saved boot option until it discovers `sdb`'s
+firmware won't list it as a saved boot option until it discovers the disk's
 `bootmgfw.efi` on its own. Two ways to handle that:
 
 - **One-shot boot menu (recommended):** tap **F11** at the MSI splash screen.
   The firmware enumerates removable + fixed UEFI bootloaders and offers them
   as a one-shot pick. Choose the Windows entry; on first boot Windows will
   also register itself as a persistent NVRAM entry.
-- **Boot order:** enter setup (DEL), put `UEFI: <sdb model>` first, save,
+- **Boot order:** enter setup (DEL), put `UEFI: Samsung SSD 840 EVO` first, save,
   reboot. Less convenient if you switch OSes often.
 
 ### About having two ESPs
 
-Linux's ESP lives on `sda`, Windows's now lives on `sdb`. **That's the
+Linux's ESP lives on `sda`, Windows's lives on the Windows disk. **That's the
 recommended setup for two-disk dual-boot** — each disk is independently
 bootable, and Windows Updates can't trample systemd-boot's files. There is
 no benefit to consolidating them.
@@ -269,11 +271,11 @@ To start over from a clean firmware/TPM state:
 sudo rm -rf tpm/ OVMF_VARS-secboot.4m.fd
 ```
 
-To wipe Windows from `sdb` itself, blow away its partition table from the
-host (only when the VM is stopped and `sdb` is not mounted):
+To wipe Windows from the disk itself, blow away its partition table from the
+host (only when the VM is stopped and nothing on it is mounted):
 
 ```
-sudo sgdisk --zap-all /dev/sdb
+sudo sgdisk --zap-all /dev/disk/by-id/ata-Samsung_SSD_840_EVO_500GB_S1DHNSBF619137R
 ```
 
 ## Dual use safety: never run VM and bare-metal Windows concurrently
@@ -281,21 +283,22 @@ sudo sgdisk --zap-all /dev/sdb
 Obvious but worth stating: this is the **same physical Windows install** in
 both modes. Don't have the VM running while the host is also booted into
 Windows (impossible from one machine, but worth remembering if you ever add
-network shares of `sdb` from another box). The `run.sh` mount-check guards
-against the host accidentally mounting an `sdb` partition while the VM is
-running — it does not guard against you booting `sdb` natively.
+network shares of the disk from another box). The `run.sh` mount-check guards
+against the host accidentally mounting a partition of the disk while the VM is
+running — it does not guard against you booting it natively.
 
-Also: when you boot `sdb` bare metal, Windows will see the real motherboard,
+Also: when you boot the disk bare metal, Windows will see the real motherboard,
 real CPU, real GPU, real NICs. It will install drivers and may re-arm a
 short activation grace period. This is normal and self-heals after a couple
 of reboots between modes.
 
 ## Caveats
 
-- `/dev/sdb` is hard-coded in `run.sh`. If the target disk's kernel name
-  changes (drive added/removed, USB device plugged in at boot, etc.) the
-  script will happily point QEMU at the wrong disk. Always double-check with
-  `lsblk` before running.
+- `run.sh` addresses the disk by its `/dev/disk/by-id/` path, not `/dev/sdX`.
+  Kernel names shift when disks are added or removed (Windows moved from
+  `sdb` to `sdc` this way), and a stale `sdX` would hand the wrong disk to
+  the VM read-write. If you replace the SSD, update `DISK` in `run.sh` with
+  the new disk's by-id path (`ls -l /dev/disk/by-id/`).
 - The VM uses `user` networking (NAT). Fine for activation, updates, and
   outbound traffic; no inbound connections from the host. Switch to a tap
   bridge later if you want LAN visibility.

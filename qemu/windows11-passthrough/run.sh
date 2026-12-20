@@ -3,7 +3,12 @@ set -eu
 
 cd "$(dirname "$0")"
 
-DISK=/dev/sdb
+# Stable by-id path (Samsung SSD 840 EVO 500GB). Never use /dev/sdX here:
+# kernel names shift when disks are added/removed, and the wrong disk would
+# be handed to the VM read-write.
+DISK=/dev/disk/by-id/ata-Samsung_SSD_840_EVO_500GB_S1DHNSBF619137R
+[ -b "$DISK" ] || { echo "Windows disk not found: $DISK" >&2; exit 1; }
+DEV=$(readlink -f "$DISK")   # current kernel name, e.g. /dev/sdc
 ISO=Win11_25H2_EnglishInternational_x64_v2.iso
 
 # Secure Boot OVMF (required by Win11). VARS file is local so changes
@@ -17,7 +22,7 @@ TPM_DIR=./tpm
 
 # QEMU runs as the invoking user (NOT root), so its GTK window is a normal
 # user-owned GUI — no root-owned GTK/Wayland client. The only bits that need
-# elevation are: rw access to the raw disk (/dev/sdb is root:disk and we're
+# elevation are: rw access to the raw disk (it is root:disk and we're
 # not in the disk group) and taking ownership of any state files left behind
 # by earlier root-era runs. Collect those into a single sudo invocation.
 #   - /dev/kvm and /dev/dri/renderD128 are already world-rw, so KVM and the
@@ -29,7 +34,7 @@ ROOT_CMDS=""
 add_root_cmd() { ROOT_CMDS="${ROOT_CMDS}$1
 "; }
 
-{ [ -r "$DISK" ] && [ -w "$DISK" ]; } || add_root_cmd "setfacl -m u:$USER_NAME:rw $DISK"
+{ [ -r "$DEV" ] && [ -w "$DEV" ]; } || add_root_cmd "setfacl -m u:$USER_NAME:rw $DEV"
 for f in "$OVMF_VARS" "$TPM_DIR"; do
     [ -e "$f" ] && ! [ -O "$f" ] && add_root_cmd "chown -R $USER_NAME: $f"
 done
@@ -40,11 +45,13 @@ if [ -n "$ROOT_CMDS" ]; then
     sudo sh -ec "$ROOT_CMDS"
 fi
 
-# Safety: refuse to start if the host has any sdb partition mounted —
-# concurrent access from host + guest will corrupt the filesystem.
-if awk '$1 ~ /^\/dev\/sdb/ {found=1} END {exit !found}' /proc/mounts; then
-    echo "Refusing to run: a partition of $DISK is mounted on the host:" >&2
-    awk '$1 ~ /^\/dev\/sdb/ {print "  " $1 " -> " $2}' /proc/mounts >&2
+# Safety: refuse to start if anything on the disk is mounted on the host
+# (partitions, or LUKS/LVM children of them) — concurrent access from
+# host + guest will corrupt the filesystem.
+MOUNTED=$(lsblk -nro NAME,MOUNTPOINTS "$DEV" | awk 'NF > 1')
+if [ -n "$MOUNTED" ]; then
+    echo "Refusing to run: something on $DEV ($DISK) is mounted on the host:" >&2
+    echo "$MOUNTED" | sed 's/^/  /' >&2
     exit 1
 fi
 
